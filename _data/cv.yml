@@ -62,6 +62,10 @@
 - title: Selected Publications
   type: time_table
   contents:
+    - title: Optimizing geoengineering interventions using differentiable climate models
+      year: 2026
+      description:
+        - Dubey, P., Abbot, D. S., and Chattopadhyay, A. arXiv:2609.12528.
     - title: Quasilinear simulations of viscosity-stratified flows
       year: 2025
       description:
