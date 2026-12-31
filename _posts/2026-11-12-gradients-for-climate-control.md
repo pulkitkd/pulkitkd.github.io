@@ -13,6 +13,8 @@ toc:
 > **In short.** Gradient-based climate control is only as good as its gradients. We brighten ocean clouds in a differentiable climate model and ask whether the backpropagated gradient of a target quantity is usable. For **global-mean SST** it matches finite differences out to 32 days. For **land temperature error** it is noisy even at a few days, and for **land precipitation error** it carries almost no usable signal. A simple signal-to-noise ratio, the predicted change over one step against the weather noise of the target, sorts usable actuator-target pairs from unusable ones.
 {: .block-tip }
 
+**Try it yourself.** An [interactive version of this comparison](/assets/html/autograd-vs-finite-differences.html) lets you change the target, the time window and the step size.
+
 ## Why gradients matter
 
 Our [receding horizon control](/blog/2026/receding-horizon-climate-control/) optimizes forcing patterns by backpropagating through a few days of a differentiable climate model. That only works if the gradient of the objective points somewhere useful. Two things can go wrong:
