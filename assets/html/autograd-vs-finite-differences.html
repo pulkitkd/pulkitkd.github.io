@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Autograd vs finite differences</title>
-<meta name="description" content="An interactive companion to a blog post: when does the gradient from backpropagation through a climate model match finite differences?">
+<meta name="description" content="Interactive comparison of autograd (reverse-mode automatic differentiation) and finite-difference gradients in a differentiable climate model, by objective and horizon.">
 <script>try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap">
 <style>
@@ -22,11 +22,12 @@ p{margin:0 0 14px;max-width:68ch}
 a{color:var(--ad)}
 .lead{font-size:20px;line-height:1.5}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px;margin:22px 0 18px}
-.two h3{font-weight:500;font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.two h3 i:not(.k),.nums i:not(.k){font-style:italic}.two h3{font-weight:500;font-size:18px;margin:0 0 4px}
 .two p{margin:0}
-i.k{flex:none;display:inline-block;width:26px;height:4px;border-radius:2px;background:var(--c)}
+i.k{flex:none;display:inline-block;vertical-align:middle;margin-right:9px;width:26px;height:4px;border-radius:2px;background:var(--c)}
 .fd{--c:var(--fd)}.ad{--c:var(--ad)}
 figure{margin:26px 0 0;padding:22px 0 0;border-top:1px solid var(--rule)}
+sub{line-height:0}.eq{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;margin:14px 0;font-size:19px;overflow-x:auto;overflow-y:hidden}.two .eq{min-height:70px;margin:6px 0}
 figcaption{color:var(--soft);font-size:15px;line-height:1.5;margin-top:14px;max-width:78ch}
 .bar{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end}
 fieldset{border:0;margin:0;padding:0}
@@ -46,7 +47,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fill);curso
 button{font:400 16px/1.25 Roboto,system-ui,sans-serif;min-height:44px;padding:6px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--shade);color:var(--ink);cursor:pointer;text-align:left}
 button:hover{border-color:var(--ad)}
 .nums{display:flex;flex-wrap:wrap;gap:12px 48px;margin:22px 0 6px}
-.nums div span{white-space:nowrap;display:flex;align-items:center;gap:9px;font-size:15px;color:var(--soft)}
+.nums div span{white-space:nowrap;font-size:15px;color:var(--soft)}
 .nums b{display:block;font-weight:300;font-size:clamp(28px,4.4vw,40px);line-height:1.2;white-space:nowrap}
 .nums small{font-size:17px;font-weight:400;color:var(--soft)}
 .say{min-height:3.2em;margin:6px 0 10px;max-width:78ch}
@@ -59,7 +60,7 @@ svg text{font:400 13px Roboto,system-ui,sans-serif;fill:var(--soft)}
 svg text.i{fill:var(--ink);font-size:14px}svg text.h{fill:var(--ink);font-size:15px;font-weight:500}
 .note{border-left:0;background:var(--shade);padding:12px 16px;border-radius:6px;font-size:16px;max-width:78ch}
 ol{padding-left:1.3em;margin:0;max-width:68ch}ol li{margin-bottom:12px}
-ul{padding-left:1.2em;margin:0;max-width:72ch}ul li{margin-bottom:8px}
+ul{padding-left:1.2em;margin:0 0 14px;max-width:72ch}ul li{margin-bottom:8px}
 details{margin-top:14px;font-size:15px}summary{cursor:pointer;color:var(--ad);min-height:32px}
 .scroll{overflow:auto;max-height:300px;border:1px solid var(--rule);border-radius:6px;max-width:560px}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
@@ -70,93 +71,106 @@ th,td{text-align:right;padding:5px 12px;border-bottom:1px solid var(--rule)}th{f
 </head>
 <body>
 <main>
-<h1>When can you trust a climate model's gradient?</h1>
-<p class="lead">To steer a climate model, we need its slope. If we turn a dial a little, which way does the result move, and by how much? There are two ways to find out.</p>
+<h1>When is the gradient of a climate model reliable?</h1>
+<p class="lead">Gradient-based control of a climate model relies on the sensitivity d<i>J</i>/d<i>s</i> of an objective <i>J</i> to a control parameter <i>s</i>. This page compares two estimates of that sensitivity, finite differences and automatic differentiation, and identifies where they agree.</p>
 <div class="two">
-<div><h3 class="fd"><i class="k"></i>Finite difference</h3><p>Run the model at two dial settings and join the two results with a line. It is simple, but every dial needs its own extra runs.</p></div>
-<div><h3 class="ad"><i class="k"></i>Autograd</h3><p>Run the model once, then let the computer apply the chain rule backward through the code. One backward pass gives the slope for every dial at once.</p></div>
+<div><h3 class="fd"><i class="k"></i>Finite difference (FD)</h3>
+<div class="eq"><math displaystyle="true"><mfrac><mrow><mi>J</mi><mo>(</mo><mi>s</mi><mo>+</mo><mi>D</mi><mo>/</mo><mn>2</mn><mo>)</mo><mo>−</mo><mi>J</mi><mo>(</mo><mi>s</mi><mo>−</mo><mi>D</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow><mi>D</mi></mfrac></math></div>
+<p>The slope of the chord between two forward runs separated by a step <i>D</i>. The cost grows with the number of control parameters, and the estimate depends on <i>D</i>.</p></div>
+<div><h3 class="ad"><i class="k"></i>Autograd</h3>
+<div class="eq"><math displaystyle="true"><mfrac><mrow><mi mathvariant="normal">d</mi><mi>J</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>s</mi></mrow></mfrac><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><msubsup><mi mathvariant="bold">λ</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow><mo>⊤</mo></msubsup><mfrac><mrow><mo>∂</mo><mi mathvariant="bold">f</mi></mrow><mrow><mo>∂</mo><mi>s</mi></mrow></mfrac></math></div>
+<p>The derivative of the discretized model <b><i>x</i></b><sub><i>n</i>+1</sub> = <b><i>f</i></b>(<b><i>x</i></b><sub><i>n</i></sub>, <i>s</i>), computed by reverse-mode automatic differentiation (backpropagation). One backward pass computes the adjoint variables <b><i>λ</i></b><sub><i>n</i></sub> and gives the gradient with respect to all control parameters.</p></div>
 </div>
-<p>Autograd is what makes it practical to steer a climate model with many dials. But is its slope the one we need? We checked it against finite differences in a global climate model. The dial is how much sunlight the clouds over the ocean reflect.</p>
+<h2>Experiment</h2>
+<p>The model is JAX-GCM, a differentiable atmospheric general circulation model (GCM): it solves the equations of motion of the atmosphere on the sphere and parameterizes unresolved processes such as clouds and convection. It is coupled to a slab ocean, a single well-mixed layer 50 m deep, and to a slab land surface, so that surface temperatures respond to the control.</p>
+<p>The control <i>s</i> increases the albedo (reflectivity) of stratiform clouds over the ocean from its default value, <i>α</i> = 0.5 + <i>s</i>. This is an idealized form of marine cloud brightening, a proposed climate intervention. Each objective is computed from fields averaged over a horizon of <i>H</i> days:</p>
+<ul>
+<li><strong>Global-mean SST:</strong> sea-surface temperature averaged over the ocean, in the control climate (1×CO₂).</li>
+<li><strong>Land T2m MSE:</strong> mean-square error of the 2 m air temperature map over land, relative to the 1×CO₂ control run, in a climate with quadrupled CO₂ (4×CO₂).</li>
+<li><strong>Land precipitation MSE:</strong> the same error for the precipitation map.</li>
+</ul>
 
 <figure aria-labelledby="f1">
-<div class="tour"><span class="lab" style="margin:0">Start here:</span>
-<button id="p1" type="button">The two agree</button><button id="p2" type="button">Autograd breaks</button><button id="p3" type="button">Both lose to the weather</button></div>
+<div class="tour"><span class="lab" style="margin:0">Examples:</span>
+<button id="p1" type="button">Agreement</button><button id="p2" type="button">Autograd failure</button><button id="p3" type="button">Noise-dominated objective</button></div>
 <div class="bar">
-<fieldset><legend>What we measure</legend><div class="seg">
-<label><input type="radio" name="tg" id="t-sst" value="sst" checked><span>Ocean temperature</span></label>
-<label><input type="radio" name="tg" id="t-t2m" value="t2m"><span>Land temperature error</span></label>
-<label><input type="radio" name="tg" id="t-pr" value="pr"><span>Land rain error</span></label></div></fieldset>
-<fieldset><legend>Averaged over</legend><div class="seg">
+<fieldset><legend>Objective <i>J</i></legend><div class="seg">
+<label><input type="radio" name="tg" id="t-sst" value="sst" checked><span>Global-mean SST</span></label>
+<label><input type="radio" name="tg" id="t-t2m" value="t2m"><span>Land T2m MSE</span></label>
+<label><input type="radio" name="tg" id="t-pr" value="pr"><span>Land precipitation MSE</span></label></div></fieldset>
+<fieldset><legend>Horizon <i>H</i></legend><div class="seg">
 <label><input type="radio" name="hz" id="h-8" value="8"><span>8 days</span></label>
 <label><input type="radio" name="hz" id="h-32" value="32" checked><span>32 days</span></label>
 <label><input type="radio" name="hz" id="h-64" value="64"><span>64 days</span></label></div></fieldset>
 </div>
-<div class="nums"><div><span class="fd"><i class="k"></i>Finite difference</span><b id="n1"></b></div><div><span class="ad"><i class="k"></i>Autograd</span><b id="n2"></b></div></div>
+<div class="nums"><div><span class="fd"><i class="k"></i>d<i>J</i>/d<i>s</i>, FD chord</span><b id="n1"></b></div><div><span class="ad"><i class="k"></i>d<i>J</i>/d<i>s</i>, autograd</span><b id="n2"></b></div></div>
 <p class="say" id="say" aria-live="polite"></p>
 <div class="pair">
-<div><p class="ct" id="f1">41 dial settings, and the two slopes</p><svg id="c1" role="img" aria-label="Model result against cloud reflectivity, with a finite difference line and an autograd line"></svg>
-<div class="sl"><div><label class="lab" for="step">Step size: <b id="stepv"></b></label><input type="range" id="step" min="1" max="40" step="1" value="20"></div>
-<div><label class="lab" for="pos">Dial setting: <b id="posv"></b></label><input type="range" id="pos" min="0" max="40" step="1" value="20"></div></div></div>
-<div><p class="ct">The slope from every pair of settings</p><svg id="c2" role="img" aria-label="Finite difference slope of every pair of settings against step size, beside nine autograd slopes"></svg></div>
+<div><p class="ct" id="f1">Objective with FD chord and autograd tangent</p><svg id="c1" role="img" aria-label="Change in the objective against the cloud albedo increment s, with a finite-difference chord and an autograd tangent"></svg>
+<div class="sl"><div><label class="lab" for="step">FD step <i>D</i>: <b id="stepv"></b></label><input type="range" id="step" min="1" max="40" step="1" value="20"></div>
+<div><label class="lab" for="pos">Chord midpoint <i>s</i>: <b id="posv"></b></label><input type="range" id="pos" min="0" max="40" step="1" value="20"></div></div></div>
+<div><p class="ct">FD slope as a function of step</p><svg id="c2" role="img" aria-label="Finite-difference slope of every chord against the step D, beside the nine autograd gradients"></svg></div>
 </div>
-<figcaption><span id="what"></span> Left: each dot is the average of five model runs. Drag on the chart to move the orange pair. Right: each orange dot is the slope between two of the 41 settings. Small steps scatter because of the weather, and wide steps settle on a value. If autograd is right, the blue dots sit at that value. Slopes are per 0.1 increase in reflectivity.</figcaption>
-<details><summary>Show the numbers in this chart</summary><div class="scroll" tabindex="0"><table id="tab"></table></div></details>
+<figcaption><strong>Figure 1.</strong> Left: Δ<i>J</i> = <i>J</i>(<i>s</i>) − <i>J</i>(0) at 41 values of <i>s</i>. Each point is the mean of five ensemble members (runs with different initial conditions). Faint blue segments are the tangents at the other values of <i>s</i> where autograd was evaluated. Drag on the plot to move the chord. Right: slopes of all 820 chords between pairs of points, and the nine autograd gradients. At small <i>D</i> the FD estimate is dominated by internal variability (weather noise), whose contribution scales as 1/<i>D</i>. Slopes are per unit albedo.</figcaption>
+<details><summary>Data for the selected objective and horizon</summary><div class="scroll" tabindex="0"><table id="tab"></table></div></details>
 </figure>
 
-<h2>Why does an exact slope mislead us?</h2>
-<p>Autograd is not making a mistake. It gives the exact slope of one weather history. But weather is chaotic: a tiny turn of the dial soon leads to different weather. Over a long window the true curve is full of tiny wiggles, and autograd reports the slope of the wiggle we happen to stand on.</p>
-<p>You can see this in the Lorenz system, a famous three-equation toy model of chaos. Make the window longer and watch the blue lines. Then zoom in.</p>
+<h2>Chaos limits the horizon of autograd gradients</h2>
+<p>Autograd differentiates the discretized model exactly, up to round-off, along one simulated trajectory. In a chaotic system, infinitesimal perturbations to that trajectory grow exponentially,</p>
+<div class="eq"><math displaystyle="true"><mo>‖</mo><mi>δ</mi><mi mathvariant="bold">x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>‖</mo><mo>∼</mo><mo>‖</mo><mi>δ</mi><mi mathvariant="bold">x</mi><mo>(</mo><mn>0</mn><mo>)</mo><mo>‖</mo><msup><mi>e</mi><mrow><mi mathvariant="normal">Λ</mi><mi>t</mi></mrow></msup><mo>,</mo></math></div>
+<p>where Λ is the leading Lyapunov exponent. The derivative of a time average inherits this growth, although the response of the average to a finite change in <i>s</i> remains bounded. Beyond a few Lyapunov times 1/Λ, <i>J</i>(<i>s</i>) varies on very small scales in <i>s</i>, and its local derivative no longer represents the large-scale trend that an optimizer needs.</p>
+<p>The Lorenz (1963) system isolates the mechanism:</p>
+<div class="eq"><math displaystyle="true"><mover><mi>x</mi><mo>˙</mo></mover><mo>=</mo><mi>σ</mi><mo>(</mo><mi>y</mi><mo>−</mo><mi>x</mi><mo>)</mo><mo>,</mo></math><math displaystyle="true"><mover><mi>y</mi><mo>˙</mo></mover><mo>=</mo><mi>x</mi><mo>(</mo><mi>ρ</mi><mo>−</mo><mi>z</mi><mo>)</mo><mo>−</mo><mi>y</mi><mo>,</mo></math><math displaystyle="true"><mover><mi>z</mi><mo>˙</mo></mover><mo>=</mo><mi>x</mi><mi>y</mi><mo>−</mo><mi>β</mi><mi>z</mi></math></div>
+<p>with <i>σ</i> = 10 and <i>β</i> = 8/3, for which Λ ≈ 0.9 near <i>ρ</i> = 28. The control is <i>ρ</i>, and the objective is the time mean of <i>z</i> over an averaging time <i>T</i>. Increase <i>T</i> to observe the loss of agreement between the local derivatives and the trend, then magnify the <i>ρ</i> axis to recover it.</p>
 <figure>
-<div class="sl" style="margin-top:0"><div><label class="lab" for="win">Window length: <b id="winv"></b></label><input type="range" id="win" min="1" max="24" step="1" value="4"></div>
-<div><label class="lab" for="zoom">Zoom: <b id="zoomv"></b></label><input type="range" id="zoom" min="0" max="24" step="1" value="0"></div></div>
+<div class="sl" style="margin-top:0"><div><label class="lab" for="win">Averaging time <i>T</i>: <b id="winv"></b></label><input type="range" id="win" min="1" max="24" step="1" value="4"></div>
+<div><label class="lab" for="zoom">Magnification of the <i>ρ</i> axis: <b id="zoomv"></b></label><input type="range" id="zoom" min="0" max="24" step="1" value="0"></div></div>
 <p class="say" id="say3" aria-live="polite" style="margin-top:12px"></p>
-<svg id="c3" role="img" aria-label="Average of the Lorenz variable z against its dial, with autograd slopes at nine settings"></svg>
-<figcaption>Toy example, not climate data. Your browser solves the Lorenz equations at 241 dial settings (the parameter ρ, near 28), all from the same starting point. The curve is the average of the variable z over the window. Blue lines are exact derivatives at nine settings. Time is in the toy model's own units and does not convert to days.</figcaption>
+<svg id="c3" role="img" aria-label="Time mean of the Lorenz variable z against rho, with the derivative at nine values of rho"></svg>
+<figcaption><strong>Figure 2.</strong> Lorenz system, shown as an illustration; this is not climate model output. The equations and their tangent-linear equations are integrated in the browser (fourth-order Runge–Kutta, Δ<i>t</i> = 0.01) at 241 values of <i>ρ</i> from one initial condition. Orange: <i>J</i>(<i>ρ</i>). Blue: tangents at nine values of <i>ρ</i>, from the tangent-linear solution, which gives the same derivative as reverse-mode autograd. <i>T</i> is nondimensional and does not correspond to a number of days.</figcaption>
 </figure>
 
-<h2>A correct slope can still be too weak to use</h2>
-<p>The slope tells us how much one step should change the result. The weather also changes the result, at random. If the step's change is smaller than the weather's, we can't tell whether the step helped.</p>
-<p>The chart divides one by the other. Above 1, the signal is larger than the weather noise. Below 1, the noise wins.</p>
+<h2>Signal-to-noise ratio of a gradient step</h2>
+<p>An accurate gradient is useful only if the change it predicts exceeds the internal variability of the objective. For a step Δ<i>s</i>, we define the step signal-to-noise ratio</p>
+<div class="eq"><math displaystyle="true"><mi>SNR</mi><mo>=</mo><mfrac><mrow><mo>|</mo><mi mathvariant="normal">d</mi><mi>J</mi><mo>/</mo><mi mathvariant="normal">d</mi><mi>s</mi><mo>|</mo><mspace width=".2em"/><mi mathvariant="normal">Δ</mi><mi>s</mi></mrow><msub><mi>σ</mi><mi>J</mi></msub></mfrac><mo>,</mo></math></div>
+<p>where <i>σ<sub>J</sub></i> is the scatter of <i>J</i>(<i>s</i>) about a linear fit across the sweep. When SNR &lt; 1, the predicted improvement is smaller than the noise of a single run.</p>
 <figure>
-<div class="one"><label class="lab" for="ds">Size of the step in reflectivity: <b id="dsv"></b></label><input type="range" id="ds" min="0.02" max="0.5" step="0.02" value="0.1"></div>
+<div class="one"><label class="lab" for="ds">Albedo step Δ<i>s</i>: <b id="dsv"></b></label><input type="range" id="ds" min="0.02" max="0.5" step="0.02" value="0.1"></div>
 <p class="say" id="say4" aria-live="polite"></p>
-<svg id="c4" role="img" aria-label="Signal-to-noise ratio of one step for three targets and four windows"></svg>
-<figcaption>Middle value of five start dates, from the table in the post at a step of 0.1. By definition the ratio grows in proportion to the step, so other step sizes are scaled from there. The 64-day window is left out because autograd is wrong there.</figcaption>
+<svg id="c4" role="img" aria-label="Step signal-to-noise ratio for three objectives and four horizons"></svg>
+<figcaption><strong>Figure 3.</strong> Step SNR by objective and horizon <i>H</i>: median over the five ensemble members at Δ<i>s</i> = 0.1, as tabulated in the post. SNR is linear in Δ<i>s</i> by definition, and other values are scaled accordingly. <i>H</i> = 64 days is omitted because autograd and finite differences disagree there.</figcaption>
 </figure>
 
-<h2>What we take from this</h2>
+<h2>Conclusions</h2>
 <ol>
-<li><strong>Check the slope before you use it.</strong> A few extra runs along one dial show where autograd holds.</li>
-<li><strong>Keep the window short.</strong> For ocean temperature, autograd matches finite differences up to 32 days and fails at 64. We tested nothing in between.</li>
-<li><strong>Choose a target that stands out from the weather.</strong> The average ocean temperature does. The map of land rain barely responds to brighter ocean clouds within weeks.</li>
+<li><strong>Validate autograd against finite differences before optimizing.</strong> A one-dimensional parameter sweep is inexpensive and shows the horizons at which the gradient is reliable.</li>
+<li><strong>Limit the horizon of each gradient.</strong> For global-mean SST, the two estimates agree through 32 days and disagree at 64 days; intermediate horizons were not tested. This limit motivates <a href="/blog/2026/receding-horizon-climate-control/">receding horizon control</a>, which optimizes over a sequence of short segments.</li>
+<li><strong>Select objectives with a high SNR.</strong> Global averaging suppresses internal variability, and global-mean SST keeps an SNR well above 1 through 32 days at Δ<i>s</i> = 0.1. The land precipitation error responds weakly to ocean cloud albedo at these horizons, and its SNR stays below 1.</li>
 </ol>
 
-<h2>About the data</h2>
+<h2>Data and limitations</h2>
 <ul>
-<li>This page goes with the post <a href="/blog/2026/gradients-for-climate-control/">Good and Bad Gradients for Climate Control</a>, which has the full method.</li>
-<li>The model is JAX-GCM with a simple 50 m ocean and a simple land surface. Brighter clouds stand in for marine cloud brightening in a crude way. The runs start on 1 July of five different years.</li>
-<li>The climate model values in the first chart were read from the post's published figures, to within about a pixel. They are close to the original output but not identical.</li>
-<li>These are results from one model, one dial and three targets.</li>
+<li>This page accompanies the post <a href="/blog/2026/gradients-for-climate-control/">Good and Bad Gradients for Climate Control</a>, which describes the full method.</li>
+<li>The ensemble members start on 1 July of five different years.</li>
+<li>The values in Figure 1 were digitized from the figures in the post, with an accuracy of about one pixel, and may differ slightly from the original model output.</li>
+<li>The results apply to one model, one control parameter and three objectives.</li>
 </ul>
 </main>
 <script>
 {
 const DATA={"sst":{"8":{"J":[0.0,-0.000207,-0.000398,-0.000623,-0.000796,-0.001027,-0.001211,-0.001428,-0.001606,-0.001835,-0.002038,-0.002254,-0.002426,-0.002686,-0.002836,-0.003076,-0.003253,-0.003475,-0.003636,-0.00389,-0.004106,-0.0043,-0.004486,-0.00471,-0.004897,-0.005131,-0.005324,-0.005532,-0.005712,-0.00595,-0.006139,-0.006367,-0.006551,-0.006772,-0.006943,-0.007192,-0.007417,-0.007626,-0.0078,-0.008007,-0.008192],"g":[-0.0163,-0.0163,-0.0164,-0.0164,-0.0164,-0.0165,-0.0165,-0.0166,-0.0166]},"32":{"J":[0.0,-0.00043,-0.00116,-0.0023,-0.00285,-0.00372,-0.00458,-0.00553,-0.00625,-0.00686,-0.00791,-0.00901,-0.00965,-0.01081,-0.01133,-0.01231,-0.01304,-0.01398,-0.01507,-0.01553,-0.01654,-0.01697,-0.01801,-0.01894,-0.01947,-0.02038,-0.0213,-0.02301,-0.0233,-0.02431,-0.02467,-0.02598,-0.02713,-0.02741,-0.0286,-0.02968,-0.03041,-0.03052,-0.03196,-0.03285,-0.03363],"g":[-0.0667,-0.0667,-0.0669,-0.0675,-0.068,-0.068,-0.0685,-0.0688,-0.0696]},"64":{"J":[0.0,-0.00333,-0.00264,-0.00586,-0.00506,-0.00908,-0.01053,-0.01357,-0.01365,-0.01497,-0.0133,-0.01909,-0.02031,-0.02301,-0.02234,-0.02674,-0.02703,-0.02835,-0.02923,-0.03059,-0.03351,-0.03588,-0.03655,-0.03918,-0.03828,-0.04393,-0.04424,-0.04846,-0.0479,-0.05256,-0.05046,-0.05458,-0.05601,-0.05762,-0.05814,-0.05895,-0.06372,-0.0626,-0.06512,-0.06844,-0.07096],"g":[-0.275,-0.0647,-0.127,-0.0517,-0.0691,-0.384,-0.35,-0.139,-0.143]}},"t2m":{"8":{"J":[0.0,0.00188,0.0059,-0.00135,0.00283,-0.00529,-0.00311,-0.00786,-0.00429,-0.00526,-0.00815,-0.00959,-0.01221,-0.01236,-0.01195,-0.01932,-0.01935,-0.01703,-0.01713,-0.01914,-0.01799,-0.02099,-0.02992,-0.02715,-0.03104,-0.02684,-0.03242,-0.03379,-0.03295,-0.03308,-0.03558,-0.03768,-0.04128,-0.04155,-0.03992,-0.04346,-0.04203,-0.04728,-0.05003,-0.04579,-0.05737],"g":[-0.122,-0.125,-0.127,-0.13,-0.134,-0.138,-0.143,-0.148,-0.154]},"32":{"J":[0.0,-0.2612,0.0503,0.0118,-0.043,-0.1272,-0.2624,-0.0489,-0.1252,-0.1865,-0.1455,-0.1802,-0.0379,-0.1379,-0.1401,-0.1981,-0.157,0.0246,-0.2818,-0.1332,-0.2143,-0.3924,-0.2782,-0.3543,-0.2912,-0.4748,-0.2508,-0.2709,-0.439,-0.1685,-0.3704,-0.2994,-0.4589,-0.2855,-0.0753,-0.3335,-0.4188,-0.3318,-0.3086,-0.059,-0.4107],"g":[-0.663,-0.268,-0.421,-0.125,-0.586,-0.673,-0.146,-0.622,-0.376]},"64":{"J":[0.0,-0.084,0.056,-0.424,-0.018,-0.166,-0.059,-0.454,-0.499,-0.277,-0.178,0.45,-0.551,0.311,-0.091,-0.726,0.436,0.313,-0.423,-0.06,-0.099,-0.879,-0.387,-0.88,-0.193,-1.042,-0.498,-0.714,-0.454,-0.436,-0.327,-0.54,-1.595,-0.046,-0.192,-0.402,-0.945,-0.207,-0.382,0.086,-0.686],"g":[-57.0,-110.0,-104.0,2.35,49.0,-118.0,62.4,1.23,51.0]}},"pr":{"8":{"J":[0.0,-0.0124,-0.0214,-0.0437,-0.0575,-0.0273,-0.1025,-0.0756,-0.0799,-0.0822,-0.0808,-0.0791,-0.05,-0.138,-0.1381,-0.0898,-0.1522,-0.0629,-0.1255,-0.1232,-0.1013,-0.1125,-0.0497,-0.1372,-0.1142,-0.1016,-0.117,-0.1354,-0.0877,-0.1478,-0.102,-0.1144,-0.1286,-0.1508,-0.1481,-0.2041,-0.1445,-0.1883,-0.1774,-0.1638,-0.1611],"g":[-0.157,-0.155,-0.157,-0.154,-0.155,-0.153,-0.153,-0.153,-0.153]},"32":{"J":[0.0,-0.0359,0.0177,0.145,0.0882,0.0059,-0.0414,-0.0424,-0.0813,-0.1468,-0.0922,-0.1058,0.0369,-0.1328,0.0364,0.0908,0.022,0.0639,-0.0178,-0.0017,0.0086,-0.0657,-0.0762,-0.0553,-0.1266,-0.1611,0.0304,-0.1855,-0.0299,-0.0272,-0.0631,-0.0255,-0.1588,-0.0832,-0.1219,-0.0979,-0.0704,-0.1357,-0.1253,-0.0295,-0.1248],"g":[-0.15,-0.32,-0.288,-0.21,-0.192,-0.306,-0.147,-0.295,-0.25]},"64":{"J":[0.0,-0.1245,0.134,-0.0976,-0.2429,0.0577,-0.0236,-0.0753,-0.1746,-0.1179,-0.1307,-0.0417,-0.1737,-0.0767,-0.0014,-0.1355,0.0396,-0.4108,-0.0519,-0.2425,-0.0979,-0.0607,0.1539,0.0199,-0.2645,-0.2582,-0.0147,-0.147,-0.2976,-0.2276,0.0474,-0.4908,-0.1252,-0.4181,-0.0708,-0.0443,-0.0458,-0.2086,-0.0816,-0.1581,-0.137],"g":[-13.4,-9.17,15.7,15.8,18.0,11.5,-0.583,-12.5,3.14]}}};
 const $=id=>document.getElementById(id),M='\u2212';
-const T={
-sst:{u:'°C',y:'Change in ocean temperature (°C)',w:'Ocean temperature is the global average at the sea surface, in the model\'s normal climate.'},
-t2m:{u:'°C²',y:'Change in land temperature error (°C²)',w:'Land temperature error is how far the map of land temperature is from normal (mean square error), in a climate with four times the CO₂.'},
-pr:{u:'(mm/day)²',y:'Change in land rain error ((mm/day)²)',w:'Land rain error is how far the map of land rainfall is from normal (mean square error), in a climate with four times the CO₂.'}};
+const T={sst:{u:'K'},t2m:{u:'K²'},pr:{u:'(mm/day)²'}};
 const SUM={
-sst8:'Overall they agree: with a step of 0.25, finite differences match autograd to within 0.4%.',
-sst32:'Overall they agree: with a step of 0.25, finite differences match autograd to within 0.4%.',
-sst64:'Overall, autograd has broken down. It jumps between settings, while wide steps settle on one value.',
-t2m8:'Overall they roughly agree: with a step of 0.25, finite differences give about 0.8 times the autograd slope.',
-t2m32:'Overall there is no clear answer: narrow and wide steps disagree with each other as well as with autograd.',
-t2m64:'Overall, autograd has broken down: on average it is more than ten times too steep.',
-pr8:'Overall the sign is right but the size is not: with a step of 0.25, finite differences give about 1.4 times the autograd slope.',
-pr32:'Overall the sign is right, but the runs scatter so much that the slope is hard to see.',
-pr64:'Overall, autograd has broken down: on average even its sign is wrong.'};
+sst8:'At D = 0.25, the mean FD slope matches the mean autograd gradient to within 0.4%.',
+sst32:'At D = 0.25, the mean FD slope matches the mean autograd gradient to within 0.4%.',
+sst64:'Autograd is unreliable at this horizon: it varies between −0.05 and −0.38 K, while the D = 0.25 chords stay near −0.14 K.',
+t2m8:'At D = 0.25, the mean FD slope is 0.82 times the mean autograd gradient.',
+t2m32:'The finite differences are not converged at this horizon: narrow and wide chords disagree, so they provide no firm reference for autograd.',
+t2m64:'Autograd is unreliable at this horizon: its mean is −24.5 K², compared with −1.6 K² for the D = 0.25 chords.',
+pr8:'At D = 0.25, the mean FD slope has the same sign as the mean autograd gradient but is 1.4 times as large.',
+pr32:'At D = 0.25, the two means have the same sign, but the change in J across the sweep is only 1 to 2 times the noise.',
+pr64:'Autograd is unreliable at this horizon: its mean has the opposite sign to that of the D = 0.25 chords.'};
 const num=(v,p=2)=>{if(!v)return'0';const a=Math.abs(v),e=Math.floor(Math.log10(a)+1e-9);let s;
   if(e>=6)s=(a/1e6).toPrecision(p>2?3:2).replace(/e.*/,'')+' million';else if(e>=p)s=Math.round(+a.toPrecision(p)).toLocaleString('en-US');else s=(+a.toPrecision(p)).toFixed(Math.max(0,p-1-e));
   return(v<0?M:'')+s};
@@ -179,30 +193,29 @@ const frame=(el,id,x0,x1,y0,y1,xl,o={})=>{const W=el.clientWidth||600,H=el.clien
 let inv=null;
 const st=()=>({k:document.querySelector('[name=tg]:checked').value,h:document.querySelector('[name=hz]:checked').value,n:+$('step').value,c:+$('pos').value});
 const chord=({n,c})=>{const a=Math.min(40-n,Math.max(0,Math.round(c-n/2)));return[a,a+n]};
-const sv=i=>.5+i*.0125;
-const draw1=()=>{const q=st(),{J,g}=DATA[q.k][q.h],[a,b]=chord(q),m=(a+b)/2,j=Math.min(8,Math.round(m/5)),f=(J[b]-J[a])/((b-a)*.0125)/10,d=g[j]/10,t=T[q.k];
+const sv=i=>i*.0125;
+const draw1=()=>{const q=st(),{J,g}=DATA[q.k][q.h],[a,b]=chord(q),m=(a+b)/2,j=Math.min(8,Math.round(m/5)),f=(J[b]-J[a])/((b-a)*.0125),d=g[j],t=T[q.k];
   $('n1').innerHTML=num(f)+` <small>${t.u}</small>`;$('n2').innerHTML=num(d)+` <small>${t.u}</small>`;
-  $('stepv').textContent=(q.n*.0125).toFixed(4).replace(/0+$/,'').replace(/\.$/,'');$('posv').textContent=sv(m).toFixed(3);
-  const r=f/d;$('say').textContent=(f*d<=0?'This pair points the opposite way to autograd. ':Math.abs(r-1)<=.05?'This pair agrees with autograd to within 5%. ':r>=2?`This pair is about ${num(r)} times as steep as autograd. `:r<=.5?`Autograd is about ${num(1/r)} times as steep as this pair. `:`This pair and autograd differ by ${Math.round(Math.abs(r-1)*100)}%. `)+SUM[q.k+q.h];
-  $('what').textContent=t.w;
-  const lo=Math.min(...J),hi=Math.max(...J),p=(hi-lo)*.08,F=frame($('c1'),'k1',.485,1.015,lo-p,hi+p,'Cloud reflectivity (0.5 is normal)',{xt:[[.5,.6,.7,.8,.9,1],.1]}),{px,py}=F;inv=x=>(( x-px(.5))/(px(1)-px(.5)))*40;
+  $('stepv').textContent=(q.n*.0125).toFixed(4).replace(/0+$/,'').replace(/\.$/,'');$('posv').textContent=sv(m).toFixed(3).replace(/0$/,'');
+  $('say').textContent=`Selected chord: FD / autograd = ${num(f/d)}, with autograd evaluated at s = ${+sv(j*5).toFixed(4)}. `+SUM[q.k+q.h];
+  const lo=Math.min(...J),hi=Math.max(...J),p=(hi-lo)*.08,F=frame($('c1'),'k1',-.015,.515,lo-p,hi+p,'Cloud albedo increment s',{xt:[[0,.1,.2,.3,.4,.5],.1]}),{px,py}=F;inv=x=>((x-px(0))/(px(.5)-px(0)))*40;
   let i='';i+=`<polyline points="${J.map((v,n)=>px(sv(n)).toFixed(1)+','+py(v).toFixed(1)).join(' ')}" fill="none" stroke="var(--fd)" stroke-width="1" opacity=".45"/>`;
   J.forEach((v,n)=>i+=C(px(sv(n)),py(v),3,'var(--fd)','opacity=".6"'));
   const e=.035;g.forEach((v,n)=>{if(n!=j)i+=L(px(sv(n*5)-e*.7),py(J[n*5]-v*e*.7),px(sv(n*5)+e*.7),py(J[n*5]+v*e*.7),'var(--ad)',2,'opacity=".35"')});
   const w=Math.max(.07,q.n*.0125/2+.02),s5=sv(j*5);
   i+=L(px(s5-w),py(J[j*5]-g[j]*w),px(s5+w),py(J[j*5]+g[j]*w),'var(--ad)',4,'stroke-linecap="round"');
-  const x=.02,sl=f*10;i+=L(px(sv(a)-x),py(J[a]-sl*x),px(sv(b)+x),py(J[b]+sl*x),'var(--fd)',3,'stroke-linecap="round"');
+  const x=.02,sl=f;i+=L(px(sv(a)-x),py(J[a]-sl*x),px(sv(b)+x),py(J[b]+sl*x),'var(--fd)',3,'stroke-linecap="round"');
   for(const n of[a,b])i+=C(px(sv(n)),py(J[n]),7,'var(--fd)','stroke="var(--bg)" stroke-width="2"');
-  $('c1').innerHTML=F.s+F.g(i)+X(0,13,t.y);
+  $('c1').innerHTML=F.s+F.g(i)+X(0,13,`ΔJ (${t.u})`);
   // every pair
-  let y0=Math.min(...g)/10,y1=Math.max(...g)/10;const pts=[];
-  for(let n=1;n<=40;n++)for(let a=0;a+n<=40;a++){const v=(J[a+n]-J[a])/(n*.125);pts.push([n*.0125,v]);y0=Math.min(y0,v);y1=Math.max(y1,v)}
-  const y=(y1-y0)*.06,G=frame($('c2'),'k2',0,.51,y0-y,y1+y,'Step size',{r:74,xt:[[0,.1,.2,.3,.4,.5],.1]});
+  let y0=Math.min(...g),y1=Math.max(...g);const pts=[];
+  for(let n=1;n<=40;n++)for(let a=0;a+n<=40;a++){const v=(J[a+n]-J[a])/(n*.0125);pts.push([n*.0125,v]);y0=Math.min(y0,v);y1=Math.max(y1,v)}
+  const y=(y1-y0)*.06,G=frame($('c2'),'k2',0,.51,y0-y,y1+y,'FD step D',{r:74,xt:[[0,.1,.2,.3,.4,.5],.1]});
   let o='';for(const[n,v]of pts)o+=`M${G.px(n).toFixed(1)} ${G.py(v).toFixed(1)}h.01`;
   let z=G.g(`<path d="${o}" stroke="var(--fd)" stroke-width="4" stroke-linecap="round" opacity=".38"/>`+C(G.px(q.n*.0125),G.py(f),7,'var(--fd)','stroke="var(--bg)" stroke-width="2"'));
-  const bx=G.W-32;g.forEach((v,n)=>{if(n!=j)z+=C(bx,G.py(v/10),4,'var(--ad)','opacity=".6"')});z+=C(bx,G.py(d),7,'var(--ad)','stroke="var(--bg)" stroke-width="2"')+X(bx,G.H-27,'Autograd','text-anchor="middle"');
-  $('c2').innerHTML=G.s+z+X(0,13,`Slope per 0.1 (${t.u})`);
-  $('tab').innerHTML=`<thead><tr><th>Reflectivity</th><th>Change (${t.u})</th><th>Autograd slope per 0.1</th></tr></thead><tbody>`+J.map((v,n)=>`<tr><td>${sv(n).toFixed(4)}</td><td>${num(v,3)}</td><td>${n%5?'':num(g[n/5]/10,3)}</td></tr>`).join('')+'</tbody>'};
+  const bx=G.W-32;g.forEach((v,n)=>{if(n!=j)z+=C(bx,G.py(v),4,'var(--ad)','opacity=".6"')});z+=C(bx,G.py(d),7,'var(--ad)','stroke="var(--bg)" stroke-width="2"')+X(bx,G.H-27,'Autograd','text-anchor="middle"');
+  $('c2').innerHTML=G.s+z+X(0,13,`dJ/ds (${t.u})`);
+  $('tab').innerHTML=`<thead><tr><th><i>s</i></th><th>Δ<i>J</i> (${t.u})</th><th>d<i>J</i>/d<i>s</i>, autograd (${t.u})</th></tr></thead><tbody>`+J.map((v,n)=>`<tr><td>${sv(n).toFixed(4)}</td><td>${num(v,3)}</td><td>${n%5?'':num(g[n/5],3)}</td></tr>`).join('')+'</tbody>'};
 const set=(k,h,n,c)=>{$('t-'+k).checked=$('h-'+h).checked=true;$('step').value=n;$('pos').value=c;draw1()};
 $('p1').onclick=()=>set('sst',32,20,20);$('p2').onclick=()=>set('sst',64,20,25);$('p3').onclick=()=>set('t2m',32,2,16);
 for(const e of document.querySelectorAll('[name=tg],[name=hz]'))e.addEventListener('change',draw1);
@@ -211,7 +224,7 @@ let drag=false;const mv=e=>{if(!drag||!inv)return;$('pos').value=Math.max(0,Math
 $('c1').addEventListener('pointerdown',e=>{drag=true;try{$('c1').setPointerCapture(e.pointerId)}catch{}mv(e)});
 $('c1').addEventListener('pointermove',mv);for(const n of['pointerup','pointercancel'])$('c1').addEventListener(n,()=>drag=false);
 
-/* 2. Lorenz toy: mean of z over the window and its exact derivative with respect to rho (tangent equations, RK4) */
+/* 2. Lorenz system: mean of z over the window and its exact derivative with respect to rho (tangent equations, RK4) */
 const lor=(r,T)=>{const S=10,B=8/3,h=.01,n=Math.round(T/h),f=(x,y,z,a,b,c,k)=>{k[0]=S*(y-x);k[1]=x*(r-z)-y;k[2]=x*y-B*z;k[3]=S*(b-a);k[4]=a*(r-z)+x*(1-c)-b;k[5]=a*y+x*b-B*c};
   const u=[-5.76,-.4,30.5,0,0,0],p=[0,0,0,0,0,0],q=[...p],v=[...p],w=[...p];let Z=0,D=0;
   for(let i=0;i<n;i++){const[a,b,c,d,e,g]=u,H=h/2;f(a,b,c,d,e,g,p);f(a+H*p[0],b+H*p[1],c+H*p[2],d+H*p[3],e+H*p[4],g+H*p[5],q);f(a+H*q[0],b+H*q[1],c+H*q[2],d+H*q[3],e+H*q[4],g+H*q[5],v);f(a+h*v[0],b+h*v[1],c+h*v[2],d+h*v[3],e+h*v[4],g+h*v[5],w);
@@ -221,28 +234,28 @@ const N=241,R0=28,memo=new Map();
 const sweep=(T,z)=>{const k=T+'/'+z;if(!memo.has(k)){const w=2/z,o=[];for(let i=0;i<N;i++)o.push(lor(R0-w/2+w*i/(N-1),T));memo.set(k,o)}return memo.get(k)};
 const fit=q=>{let a=0,b=0,m=0;q.forEach(v=>m+=v[0]/N);q.forEach((v,i)=>{const x=-1+2*i/(N-1);a+=x*(v[0]-m);b+=x*x});return a/b};
 const draw3=()=>{const T=$('win').value/2,e=$('zoom').value/4,z=e%1?+(10**e).toPrecision(1):10**e,q=sweep(T,z),w=2/z,at=[...Array(9)].map((_,i)=>15+i*26.25|0),tr=fit(sweep(T,1));
-  $('winv').textContent=T+(T==1?' time unit':' time units');$('zoomv').textContent=z.toLocaleString('en-US')+'×';
+  $('winv').textContent=T;$('zoomv').textContent=z.toLocaleString('en-US')+'×';
   const s=at.map(i=>q[i][1]),lo=Math.min(...s),hi=Math.max(...s),Y=q.map(v=>v[0]),y0=Math.min(...Y),y1=Math.max(...Y),p=(y1-y0)*.1||1e-9;
-  // how well the nine exact slopes predict the curve in view
+  // how well the nine local derivatives predict the curve in view
   const er=at.map(i=>Math.abs(q[i+6][0]-q[i-6][0]-q[i][1]*w*12/(N-1))/(y1-y0)).sort((a,b)=>a-b),ok=er[7]<.06;
   const near=s.every(v=>Math.abs(v-tr)<1.5*Math.abs(tr));
-  $('say3').textContent=z==1?(near?`The curve is smooth, and the exact slopes follow it. They run from ${num(lo)} to ${num(hi)}, and the overall trend is ${num(tr)}.`:`The overall trend is ${num(tr)}, but the exact slopes at the nine settings run from ${num(lo)} to ${num(hi)}.`):!ok?'The curve is still jagged at this zoom. Keep zooming in, or shorten the window.':near?'At this zoom the curve is almost straight, and the blue lines lie on it.':'At this zoom the blue lines lie on the curve. Autograd was right about the curve all along, just not about the overall trend.';
-  const F=frame($('c3'),'k3',-w/2,w/2,y0-p,y1+p,'Dial: distance of ρ from 28',{xt:[($('c3').clientWidth||600)<520?[-w/2,0,w/2]:[-w/2,-w/4,0,w/4,w/2],w/4],r:26,xf:v=>v?(v<0?M:'+')+(+Math.abs(v).toPrecision(2)).toString().replace(/e-(\d+)/,(_,n)=>'e'+M+n):'0',t:26}),x=i=>-w/2+w*i/(N-1),d=w*.045;
+  $('say3').textContent=z==1?(near?`J(ρ) is smooth, and the nine local derivatives (${num(lo)} to ${num(hi)}) are consistent with the least-squares trend over the full range (${num(tr)}).`:`The least-squares trend over the full range is ${num(tr)}, but the nine local derivatives range from ${num(lo)} to ${num(hi)}.`):!ok?'J(ρ) is still irregular at this magnification. Increase the magnification or reduce T.':near?'J(ρ) is nearly linear over this interval, and the tangents coincide with it.':'The tangents coincide with J(ρ) at this magnification. The derivatives are locally exact, but they do not represent the trend over the full range.';
+  const F=frame($('c3'),'k3',-w/2,w/2,y0-p,y1+p,'ρ − 28',{xt:[($('c3').clientWidth||600)<520?[-w/2,0,w/2]:[-w/2,-w/4,0,w/4,w/2],w/4],r:26,xf:v=>v?(v<0?M:'+')+(+Math.abs(v).toPrecision(2)).toString().replace(/e-(\d+)/,(_,n)=>'e'+M+n):'0',t:26}),x=i=>-w/2+w*i/(N-1),d=w*.045;
   let i=`<polyline points="${Y.map((v,n)=>F.px(x(n)).toFixed(1)+','+F.py(v).toFixed(1)).join(' ')}" fill="none" stroke="var(--fd)" stroke-width="2"/>`;
   const big=(y1-y0)*3;for(const n of at){const D=Math.min(d,big/Math.max(1e-300,Math.abs(q[n][1])));i+=L(F.px(x(n)-D),F.py(Y[n]-q[n][1]*D),F.px(x(n)+D),F.py(Y[n]+q[n][1]*D),'var(--ad)',4,'stroke-linecap="round"')}
-  $('c3').innerHTML=F.s+F.g(i)+X(0,13,'Average of z')};
+  $('c3').innerHTML=F.s+F.g(i)+X(0,13,'J(ρ), time mean of z')};
 for(const i of['win','zoom'])$(i).addEventListener('input',draw3);
 
 /* 3. signal to noise at a step of 0.1, from the post's table */
-const SN=[['Ocean temperature',[38,57,56,15]],['Land temperature error',[2.4,2.1,.17,.14]],['Land rain error',[.14,.28,.27,.15]]],WD=[4,8,16,32];
+const SN=[['Global-mean SST',[38,57,56,15]],['Land T2m MSE',[2.4,2.1,.17,.14]],['Land precipitation MSE',[.14,.28,.27,.15]]],WD=[4,8,16,32];
 const draw4=()=>{const d=+$('ds').value,f=d/.1,el=$('c4'),W=el.clientWidth||600,H=el.clientHeight||470,l=66,r=46,a=Math.log10(.02),b=Math.log10(400),px=v=>l+(Math.log10(v)-a)/(b-a)*(W-l-r),x1=px(1),n=SN.flatMap(s=>s[1]).filter(v=>v*f>1).length;
   $('dsv').textContent=d.toFixed(2);
-  $('say4').textContent=`With a step of ${d.toFixed(2)}, the signal beats the noise in ${n} of 12 cases. `+(d<=.5&&SN[2][1].every(v=>v*f<1)?'Land rain is below 1 at every window.':'Land rain only gets there with a very large change in the clouds.');
-  let s=`<rect x="${l}" y="26" width="${(x1-l).toFixed(1)}" height="${H-26-44}" fill="var(--shade)"/>`+X(x1-8,18,'Weather noise wins','text-anchor="end"')+X(x1+8,18,'Signal wins');
+  const pn=SN[2][1].filter(v=>v*f>1).length;$('say4').textContent=`At Δs = ${d.toFixed(2)}, the SNR exceeds 1 in ${n} of the 12 cases. `+(pn?`Land precipitation MSE exceeds 1 at ${pn} of 4 horizons, and only for steps this large.`:'Land precipitation MSE stays below 1 at every horizon.');
+  let s=`<rect x="${l}" y="26" width="${(x1-l).toFixed(1)}" height="${H-26-44}" fill="var(--shade)"/>`+X(x1-8,18,'SNR &lt; 1','text-anchor="end"')+X(x1+8,18,'SNR &gt; 1');
   for(const v of[.1,1,10,100])s+=L(px(v),26,px(v),H-44,v==1?'var(--soft)':'var(--rule)',v==1?1.5:1)+X(px(v),H-26,v,'text-anchor="middle"');
-  s+=X((l+W-r)/2,H-5,'Signal divided by weather noise','text-anchor="middle"');
+  s+=X((l+W-r)/2,H-5,'Step SNR','text-anchor="middle"');
   const row=(H-26-44)/3;SN.forEach(([t,q],i)=>{const y=26+row*i;if(i)s+=L(0,y,W,y,'var(--rule)',1);s+=`<rect x="0" y="${y+6}" width="${t.length*7.7+8}" height="20" fill="var(--bg)" rx="3"/>`+X(2,y+21,t,'class="h"');
-    q.forEach((v,j)=>{const Y=y+43+j*(row-52)/3,x=px(v*f),on=v*f>1;s+=X(l-10,Y+4.5,WD[j]+' days','text-anchor="end"')+L(x1,Y,x,Y,'var(--ad)',3,on?'':'opacity=".45"')+`<circle cx="${x.toFixed(1)}" cy="${Y.toFixed(1)}" r="6" fill="${on?'var(--ad)':'var(--bg)'}" stroke="var(--ad)" stroke-width="2"/>`+X(on?x+12:x-12,Y+4.5,num(v*f),`class="i" text-anchor="${on?'start':'end'}"`)})});
+    q.forEach((v,j)=>{const Y=y+43+j*(row-52)/3,x=px(v*f),on=v*f>1;s+=X(l-10,Y+4.5,WD[j]+' d','text-anchor="end"')+L(x1,Y,x,Y,'var(--ad)',3,on?'':'opacity=".45"')+`<circle cx="${x.toFixed(1)}" cy="${Y.toFixed(1)}" r="6" fill="${on?'var(--ad)':'var(--bg)'}" stroke="var(--ad)" stroke-width="2"/>`+X(on?x+12:x-12,Y+4.5,num(v*f),`class="i" text-anchor="${on?'start':'end'}"`)})});
   el.innerHTML=s};
 $('ds').addEventListener('input',draw4);
 const all=()=>{draw1();draw3();draw4()};all();
