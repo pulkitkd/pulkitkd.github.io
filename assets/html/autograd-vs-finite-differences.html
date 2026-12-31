@@ -6,7 +6,7 @@
 <title>Autograd vs finite differences</title>
 <meta name="description" content="Interactive comparison of autograd (reverse-mode automatic differentiation) and finite-difference gradients in a differentiable climate model, by objective and horizon.">
 <script>try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Math&family=Roboto:wght@300;400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#1c1c1d);--ink:light-dark(#1a1a1a,#e8e8e8);--soft:light-dark(#5c5c5c,#b0b0b3);
@@ -27,7 +27,7 @@ a{color:var(--ad)}
 i.k{flex:none;display:inline-block;vertical-align:middle;margin-right:9px;width:26px;height:4px;border-radius:2px;background:var(--c)}
 .fd{--c:var(--fd)}.ad{--c:var(--ad)}
 figure{margin:26px 0 0;padding:22px 0 0;border-top:1px solid var(--rule)}
-sub{line-height:0}.eq{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;margin:14px 0;font-size:19px;overflow-x:auto;overflow-y:hidden}.two .eq{min-height:70px;margin:6px 0}
+sub{line-height:0}math{font-family:"Noto Sans Math",math}.eq{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;margin:14px 0;font-size:19px;overflow-x:auto;overflow-y:hidden}.two .eq{min-height:70px;margin:6px 0}
 figcaption{color:var(--soft);font-size:15px;line-height:1.5;margin-top:14px;max-width:78ch}
 .bar{display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end}
 fieldset{border:0;margin:0;padding:0}
@@ -78,7 +78,7 @@ th,td{text-align:right;padding:5px 12px;border-bottom:1px solid var(--rule)}th{f
 <div class="eq"><math displaystyle="true"><mfrac><mrow><mi>J</mi><mo>(</mo><mi>s</mi><mo>+</mo><mi>D</mi><mo>/</mo><mn>2</mn><mo>)</mo><mo>−</mo><mi>J</mi><mo>(</mo><mi>s</mi><mo>−</mo><mi>D</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow><mi>D</mi></mfrac></math></div>
 <p>The slope of the chord between two forward runs separated by a step <i>D</i>. The cost grows with the number of control parameters, and the estimate depends on <i>D</i>.</p></div>
 <div><h3 class="ad"><i class="k"></i>Autograd</h3>
-<div class="eq"><math displaystyle="true"><mfrac><mrow><mi mathvariant="normal">d</mi><mi>J</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>s</mi></mrow></mfrac><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><msubsup><mi mathvariant="bold">λ</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow><mo>⊤</mo></msubsup><mfrac><mrow><mo>∂</mo><mi mathvariant="bold">f</mi></mrow><mrow><mo>∂</mo><mi>s</mi></mrow></mfrac></math></div>
+<div class="eq"><math displaystyle="true"><mfrac><mrow><mi mathvariant="normal">d</mi><mi>J</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>s</mi></mrow></mfrac><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><msubsup><mi>𝝀</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow><mo>⊤</mo></msubsup><mfrac><mrow><mo>∂</mo><mi>𝒇</mi></mrow><mrow><mo>∂</mo><mi>s</mi></mrow></mfrac></math></div>
 <p>The derivative of the discretized model <b><i>x</i></b><sub><i>n</i>+1</sub> = <b><i>f</i></b>(<b><i>x</i></b><sub><i>n</i></sub>, <i>s</i>), computed by reverse-mode automatic differentiation (backpropagation). One backward pass computes the adjoint variables <b><i>λ</i></b><sub><i>n</i></sub> and gives the gradient with respect to all control parameters.</p></div>
 </div>
 <h2>Experiment</h2>
@@ -117,17 +117,17 @@ th,td{text-align:right;padding:5px 12px;border-bottom:1px solid var(--rule)}th{f
 
 <h2>Chaos limits the horizon of autograd gradients</h2>
 <p>Autograd differentiates the discretized model exactly, up to round-off, along one simulated trajectory. In a chaotic system, infinitesimal perturbations to that trajectory grow exponentially,</p>
-<div class="eq"><math displaystyle="true"><mo>‖</mo><mi>δ</mi><mi mathvariant="bold">x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>‖</mo><mo>∼</mo><mo>‖</mo><mi>δ</mi><mi mathvariant="bold">x</mi><mo>(</mo><mn>0</mn><mo>)</mo><mo>‖</mo><msup><mi>e</mi><mrow><mi mathvariant="normal">Λ</mi><mi>t</mi></mrow></msup><mo>,</mo></math></div>
+<div class="eq"><math displaystyle="true"><mo>‖</mo><mi>δ</mi><mi>𝒙</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>‖</mo><mo>∼</mo><mo>‖</mo><mi>δ</mi><mi>𝒙</mi><mo>(</mo><mn>0</mn><mo>)</mo><mo>‖</mo><msup><mi>e</mi><mrow><mi mathvariant="normal">Λ</mi><mi>t</mi></mrow></msup><mo>,</mo></math></div>
 <p>where Λ is the leading Lyapunov exponent. The derivative of a time average inherits this growth, although the response of the average to a finite change in <i>s</i> remains bounded. Beyond a few Lyapunov times 1/Λ, <i>J</i>(<i>s</i>) varies on very small scales in <i>s</i>, and its local derivative no longer represents the large-scale trend that an optimizer needs.</p>
 <p>The Lorenz (1963) system isolates the mechanism:</p>
 <div class="eq"><math displaystyle="true"><mover><mi>x</mi><mo>˙</mo></mover><mo>=</mo><mi>σ</mi><mo>(</mo><mi>y</mi><mo>−</mo><mi>x</mi><mo>)</mo><mo>,</mo></math><math displaystyle="true"><mover><mi>y</mi><mo>˙</mo></mover><mo>=</mo><mi>x</mi><mo>(</mo><mi>ρ</mi><mo>−</mo><mi>z</mi><mo>)</mo><mo>−</mo><mi>y</mi><mo>,</mo></math><math displaystyle="true"><mover><mi>z</mi><mo>˙</mo></mover><mo>=</mo><mi>x</mi><mi>y</mi><mo>−</mo><mi>β</mi><mi>z</mi></math></div>
-<p>with <i>σ</i> = 10 and <i>β</i> = 8/3, for which Λ ≈ 0.9 near <i>ρ</i> = 28. The control is <i>ρ</i>, and the objective is the time mean of <i>z</i> over an averaging time <i>T</i>. Increase <i>T</i> to observe the loss of agreement between the local derivatives and the trend, then magnify the <i>ρ</i> axis to recover it.</p>
+<p>with <i>σ</i> = 10 and <i>β</i> = 8/3, for which Λ ≈ 0.9 near <i>ρ</i> = 28. The control is <i>ρ</i>, and the objective is the time mean of <i>z</i> over an averaging time <i>T</i>. Increase <i>T</i> until the local derivatives depart from the trend, then magnify the <i>ρ</i> axis. On a sufficiently small interval the tangents coincide with <i>J</i>(<i>ρ</i>), so the derivatives are correct, but their slope remains far from the trend.</p>
 <figure>
 <div class="sl" style="margin-top:0"><div><label class="lab" for="win">Averaging time <i>T</i>: <b id="winv"></b></label><input type="range" id="win" min="1" max="24" step="1" value="4"></div>
 <div><label class="lab" for="zoom">Magnification of the <i>ρ</i> axis: <b id="zoomv"></b></label><input type="range" id="zoom" min="0" max="24" step="1" value="0"></div></div>
 <p class="say" id="say3" aria-live="polite" style="margin-top:12px"></p>
 <svg id="c3" role="img" aria-label="Time mean of the Lorenz variable z against rho, with the derivative at nine values of rho"></svg>
-<figcaption><strong>Figure 2.</strong> Lorenz system, shown as an illustration; this is not climate model output. The equations and their tangent-linear equations are integrated in the browser (fourth-order Runge–Kutta, Δ<i>t</i> = 0.01) at 241 values of <i>ρ</i> from one initial condition. Orange: <i>J</i>(<i>ρ</i>). Blue: tangents at nine values of <i>ρ</i>, from the tangent-linear solution, which gives the same derivative as reverse-mode autograd. <i>T</i> is nondimensional and does not correspond to a number of days.</figcaption>
+<figcaption><strong>Figure 2.</strong> Lorenz system, shown as an illustration; this is not climate model output. The equations and their tangent-linear equations are integrated in the browser (fourth-order Runge–Kutta, Δ<i>t</i> = 0.01) at 241 values of <i>ρ</i> from one initial condition. Orange: <i>J</i>(<i>ρ</i>). Dashed: least-squares trend over the full range, drawn through <i>J</i>(28) in magnified views. Blue: tangents at nine values of <i>ρ</i>, from the tangent-linear solution, which gives the same derivative as reverse-mode autograd. <i>T</i> is nondimensional and does not correspond to a number of days.</figcaption>
 </figure>
 
 <h2>Signal-to-noise ratio of a gradient step</h2>
@@ -239,11 +239,11 @@ const draw3=()=>{const T=$('win').value/2,e=$('zoom').value/4,z=e%1?+(10**e).toP
   // how well the nine local derivatives predict the curve in view
   const er=at.map(i=>Math.abs(q[i+6][0]-q[i-6][0]-q[i][1]*w*12/(N-1))/(y1-y0)).sort((a,b)=>a-b),ok=er[7]<.06;
   const near=s.every(v=>Math.abs(v-tr)<1.5*Math.abs(tr));
-  $('say3').textContent=z==1?(near?`J(ρ) is smooth, and the nine local derivatives (${num(lo)} to ${num(hi)}) are consistent with the least-squares trend over the full range (${num(tr)}).`:`The least-squares trend over the full range is ${num(tr)}, but the nine local derivatives range from ${num(lo)} to ${num(hi)}.`):!ok?'J(ρ) is still irregular at this magnification. Increase the magnification or reduce T.':near?'J(ρ) is nearly linear over this interval, and the tangents coincide with it.':'The tangents coincide with J(ρ) at this magnification. The derivatives are locally exact, but they do not represent the trend over the full range.';
+  $('say3').textContent=z==1?(near?`J(ρ) is smooth, and the nine local derivatives (${num(lo)} to ${num(hi)}) are consistent with the least-squares trend over the full range (${num(tr)}).`:`The least-squares trend over the full range is ${num(tr)}, but the nine local derivatives range from ${num(lo)} to ${num(hi)}.`):!ok?'J(ρ) is still irregular at this magnification. Increase the magnification or reduce T.':`The tangents coincide with J(ρ) on this interval, so the derivative is locally exact. Its value here is ${num(lo)==num(hi)?num(lo):num(lo)+' to '+num(hi)}, ${near?'consistent with':'whereas'} the least-squares trend over the full range${near?' (':' is '}${num(tr)}${near?')':''}.`;
   const F=frame($('c3'),'k3',-w/2,w/2,y0-p,y1+p,'ρ − 28',{xt:[($('c3').clientWidth||600)<520?[-w/2,0,w/2]:[-w/2,-w/4,0,w/4,w/2],w/4],r:26,xf:v=>v?(v<0?M:'+')+(+Math.abs(v).toPrecision(2)).toString().replace(/e-(\d+)/,(_,n)=>'e'+M+n):'0',t:26}),x=i=>-w/2+w*i/(N-1),d=w*.045;
   let i=`<polyline points="${Y.map((v,n)=>F.px(x(n)).toFixed(1)+','+F.py(v).toFixed(1)).join(' ')}" fill="none" stroke="var(--fd)" stroke-width="2"/>`;
-  const big=(y1-y0)*3;for(const n of at){const D=Math.min(d,big/Math.max(1e-300,Math.abs(q[n][1])));i+=L(F.px(x(n)-D),F.py(Y[n]-q[n][1]*D),F.px(x(n)+D),F.py(Y[n]+q[n][1]*D),'var(--ad)',4,'stroke-linecap="round"')}
-  $('c3').innerHTML=F.s+F.g(i)+X(0,13,'J(ρ), time mean of z')};
+  const big=(y1-y0)*3;const y28=z==1?Y.reduce((a,b)=>a+b)/N:Y[(N-1)/2];i+=L(F.px(-w/2),F.py(y28-tr*w/2),F.px(w/2),F.py(y28+tr*w/2),'var(--soft)',2,'stroke-dasharray="7 5"');for(const n of at){const D=Math.min(d,big/Math.max(1e-300,Math.abs(q[n][1])));i+=L(F.px(x(n)-D),F.py(Y[n]-q[n][1]*D),F.px(x(n)+D),F.py(Y[n]+q[n][1]*D),'var(--ad)',4,'stroke-linecap="round"')}
+  $('c3').innerHTML=F.s+F.g(i)+X(0,13,'J(ρ), time mean of z')+X(F.W-F.r,13,'Dashed: trend','text-anchor="end"')};
 for(const i of['win','zoom'])$(i).addEventListener('input',draw3);
 
 /* 3. signal to noise at a step of 0.1, from the post's table */
